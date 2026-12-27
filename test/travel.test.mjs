@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DAYS, newLines, steady, travel } from '../skills/timezone-audit/scripts/travel.mjs'
 
 const script = fileURLToPath(new URL('../skills/timezone-audit/scripts/travel.mjs', import.meta.url))
@@ -58,4 +58,17 @@ test('the command', (t) => {
   const { status, stdout } = run('--at', '2026-07-01T00:00Z', '--zone', 'Pacific/Auckland', '--', ...command)
   assert.equal(status, 0)
   assert.match(stdout, /DIFFERENT {2}2026-07-01T00:00Z in Pacific\/Auckland\n {4}2/)
+})
+
+test('child processes and workers travel along, also from a folder with spaces', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'travel tool '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const file of ['travel.mjs', 'clock.cjs']) copyFileSync(new URL(`../skills/timezone-audit/scripts/${file}`, import.meta.url), path.join(root, file))
+  const copy = await import(pathToFileURL(path.join(root, 'travel.mjs')).href)
+  const command = program(t, `
+    import { execFileSync } from 'node:child_process'
+    import { Worker } from 'node:worker_threads'
+    new Worker("require('node:worker_threads').parentPort.postMessage(new Date().getUTCFullYear())", { eval: true })
+      .on('message', (year) => console.log(year, execFileSync(process.execPath, ['-p', 'new Date().getUTCFullYear()'], { encoding: 'utf8' }).trim()))`)
+  assert.equal((await copy.travel(command, { at: ['2030-05-05T00:00Z'] })).results[0].out, '2030 2030')
 })

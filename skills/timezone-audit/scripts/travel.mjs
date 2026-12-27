@@ -2,7 +2,7 @@
 // Runs a command in several time zones and on days that often break things, and shows where the result changes.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HELP = `Usage:
   node travel.mjs -- npm test
@@ -42,7 +42,7 @@ function run(command, { zone, at }, seconds) {
   if (zone) env.TZ = zone
   if (at) {
     env.TRAVEL_TO = String(new Date(at).getTime())
-    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --import=${new URL('./clock.mjs', import.meta.url).href}`.trim()
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --require "${fileURLToPath(new URL('./clock.cjs', import.meta.url)).replaceAll('\\', '/')}"`.trim()
   }
   const windows = process.platform === 'win32'
   const quoted = command.map((part) => (/[\s"&|<>^]/.test(part) ? `"${part.replaceAll('"', '\\"')}"` : part))
