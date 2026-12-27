@@ -1,0 +1,13 @@
+create table clubs (id bigserial primary key, name text not null, timezone text not null, currency text not null);
+create table members (id bigserial primary key, club_id bigint not null references clubs, email text not null, name text, born date, settings jsonb not null default '{}', stripe_customer text, access_until timestamptz, plan text, plan_status text, created_at timestamptz not null default now());
+create index members_email on members (club_id, email);
+create table classes (id bigserial primary key, club_id bigint not null references clubs, title text not null, starts_at timestamp not null, capacity int not null, price_cents int not null);
+create table bookings (id bigserial primary key, class_id bigint not null references classes, member_id bigint not null references members, status text not null default 'active', created_at timestamptz not null default now());
+create unique index bookings_once on bookings (class_id, member_id) where status = 'active';
+create table wallets (member_id bigint primary key references members, balance_cents int not null default 0);
+create table coupons (code text primary key, max_uses int not null, uses int not null default 0, ends_on date not null);
+create table invites (token text primary key, club_id bigint not null references clubs, used_by bigint);
+create table jobs (id bigserial primary key, kind text not null, payload jsonb not null, status text not null default 'waiting', run_at timestamptz not null default now());
+create table orders (id bigserial primary key, member_id bigint not null references members, amount_cents int not null, currency text not null, status text not null default 'open', stripe_session text, refunded_cents int not null default 0);
+create table stripe_events (id text primary key, received_at timestamptz not null default now());
+create table crm_tokens (club_id bigint primary key references clubs, access_token text, refresh_token text, expires_at bigint);

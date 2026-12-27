@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { DAYS, newLines, steady, travel } from '../skills/timezone-audit/scripts/travel.mjs'
+
+const script = fileURLToPath(new URL('../skills/timezone-audit/scripts/travel.mjs', import.meta.url))
+function program(t, code) {
+  const root = mkdtempSync(path.join(tmpdir(), 'travel test ')) // with spaces, as many folders have
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(path.join(root, 'a.mjs'), code)
+  return ['node', path.join(root, 'a.mjs')]
+}
+
+test('moves the clock and the time zone', async (t) => {
+  const command = program(t, `
+    const now = new Date()
+    console.log(now.getMonth() + 1, now.getDate(), now.getHours(), Math.abs(now - Date.now()) < 1000)
+    console.log(now instanceof Date, new Date('2026-05-04T00:00:00Z').toISOString(), typeof Date(), new Date(0) instanceof Date, Date.UTC(2026, 0))`)
+  const { results } = await travel(command, { at: ['2028-02-29T03:30Z'], zone: 'America/New_York' })
+  assert.deepEqual(results[0].out.split('\n'), ['2 28 22 true', 'true 2026-05-04T00:00:00.000Z string true 1767225600000'])
+  assert.equal(results[0].code, 0)
+})
+
+test('the clock goes on running', async (t) => {
+  const command = program(t, 'const a = Date.now(); setTimeout(() => console.log(Date.now() > a && new Date().getFullYear()), 30)')
+  assert.equal((await travel(command, { at: ['2030-06-01T00:00Z'] })).results[0].out, '2030')
+})
+
+test('finds a program that breaks only on 31 January', async (t) => {
+  const command = program(t, `
+    const next = new Date(); next.setUTCMonth(next.getUTCMonth() + 1)
+    if ((next.getUTCMonth() + 12 - new Date().getUTCMonth()) % 12 !== 1) { console.log('skipped a month'); process.exit(3) }`)
+  const { results } = await travel(command, { only: 'days', parallel: 3 })
+  assert.equal(results.length, DAYS.length)
+  assert.deepEqual(results.filter(({ state }) => state === 'ended differently').map(({ name, code, lines }) => [name, code, lines]), [['31 January', 3, ['skipped a month']]])
+})
+
+test('a program that hangs is stopped', async (t) => {
+  const { first } = await travel(program(t, 'setInterval(() => {}, 1000)'), { at: ['2026-01-01T00:00Z'], seconds: 1 })
+  assert.equal(first.code, 'time is up')
+})
+
+test('durations do not count as a difference', () => {
+  assert.equal(steady('✔ adds (0.53ms)\nduration_ms 81.2\nDone in 3.1s'), steady('✔ adds (12ms)\nduration_ms 7\nDone in 0.2s'))
+  assert.notEqual(steady('ends at 10:30'), steady('ends at 09:30'))
+  assert.deepEqual(newLines('a\nb', 'a\na\nc'), ['a', 'c'])
+})
+
+test('the command', (t) => {
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } })
+  assert.equal(run().status, 2)
+  assert.match(run('--at', '2026-10-25T00:30', '--', 'node', '-v').stdout, /needs a time zone/)
+  const command = program(t, "console.log(new Date('2026-07-01T23:30:00Z').getDate())")
+  const { status, stdout } = run('--at', '2026-07-01T00:00Z', '--zone', 'Pacific/Auckland', '--', ...command)
+  assert.equal(status, 0)
+  assert.match(stdout, /DIFFERENT {2}2026-07-01T00:00Z in Pacific\/Auckland\n {4}2/)
+})

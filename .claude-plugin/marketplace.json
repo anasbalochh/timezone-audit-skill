@@ -1,0 +1,14 @@
+{
+  "name": "timezone-audit-skill",
+  "description": "Time zone audit skill for coding agents",
+  "owner": {
+    "name": "Muhammad Anas"
+  },
+  "plugins": [
+    {
+      "name": "timezone-audit",
+      "source": "./",
+      "description": "Find the date and time zone bugs that only show on some days or in some countries"
+    }
+  ]
+}

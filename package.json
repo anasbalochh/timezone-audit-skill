@@ -1,0 +1,6 @@
+{
+  "name": "timezone-audit-skill",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

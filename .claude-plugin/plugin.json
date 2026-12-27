@@ -1,0 +1,7 @@
+{
+  "name": "timezone-audit",
+  "description": "Find the date and time zone bugs that only show on some days or in some countries",
+  "version": "1.0.0",
+  "author": { "name": "Muhammad Anas" },
+  "license": "MIT"
+}

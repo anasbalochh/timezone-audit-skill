@@ -1,0 +1,7 @@
+{
+  "name": "parlo",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": { "express": "^5.1.0", "node-cron": "^4.2.0", "nodemailer": "^7.0.0", "pg": "^8.16.0", "react": "^19.2.0" }
+}

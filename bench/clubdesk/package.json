@@ -1,0 +1,1 @@
+{ "name": "clubdesk", "version": "2.4.0", "type": "module", "scripts": { "start": "node src/server.js", "worker": "node src/worker.js" }, "dependencies": { "express": "^5.1.0", "pg": "^8.13.0", "redis": "^5.0.0", "stripe": "^18.0.0" } }
